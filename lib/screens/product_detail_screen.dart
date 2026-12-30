@@ -18,7 +18,8 @@ class ProductDetailScreen extends StatefulWidget {
   final UniqloProduct product;
   final bool isFavorite;
   final VoidCallback onToggleFavorite;
-  final ValueChanged<int> onAddToCart;
+  final void Function(String size, int quantity) onAddToCart;
+  final void Function(String size, int quantity) onBuyNow;
 
   const ProductDetailScreen({
     super.key,
@@ -26,6 +27,7 @@ class ProductDetailScreen extends StatefulWidget {
     required this.isFavorite,
     required this.onToggleFavorite,
     required this.onAddToCart,
+    required this.onBuyNow,
   });
 
   @override
@@ -463,7 +465,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                 ),
 
-                // Sticky Bottom CTA Bar
+                // Sticky Bottom CTA Bar (Add to Bag + Buy Now / Instant Checkout)
                 Container(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   decoration: const BoxDecoration(
@@ -472,45 +474,76 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       top: BorderSide(color: _border, width: 1),
                     ),
                   ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _crimson,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      onPressed: () {
-                        widget.onAddToCart(_quantity);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: _surface,
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              side: const BorderSide(color: _gold),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _textPrimary,
+                              backgroundColor: _surface,
+                              side: const BorderSide(color: _gold, width: 1.3),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
-                            content: Text(
-                              'Added $_quantity × ${product.name} (Size $_selectedSize) to bag',
-                              style: const TextStyle(color: _textPrimary),
+                            onPressed: () {
+                              widget.onAddToCart(_selectedSize, _quantity);
+                              Navigator.pop(context);
+                            },
+                            icon: const Icon(
+                              Icons.add_shopping_cart,
+                              size: 18,
+                              color: _gold,
+                            ),
+                            label: const Text(
+                              'ADD TO BAG',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.0,
+                              ),
                             ),
                           ),
-                        );
-                        Navigator.pop(context);
-                      },
-                      child: Text(
-                        'ADD TO BAG  •  ${formatThb(totalPrice)}',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: SizedBox(
+                          height: 52,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _crimson,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            onPressed: () {
+                              Navigator.pop(context);
+                              widget.onBuyNow(_selectedSize, _quantity);
+                            },
+                            icon: const Icon(
+                              Icons.payment_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              'BUY NOW  •  ${formatThb(totalPrice)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

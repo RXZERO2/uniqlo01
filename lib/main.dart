@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'models/uniqlo_product.dart';
+import 'screens/cart_checkout_screen.dart';
 import 'screens/product_detail_screen.dart';
 
 void main() {
@@ -27,7 +28,7 @@ class UniqloApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'UNIQLO U • Streetwear Catalog',
+      title: 'UNIQLO Demo Store (Sample Only)',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
@@ -54,7 +55,13 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
   String _selectedCategory = 'All';
   String _searchQuery = '';
   final Set<int> _favoriteIds = {};
-  int _cartCount = 0;
+  final List<CartItem> _cartItems = [];
+
+  int get _cartCount =>
+      _cartItems.fold(0, (sum, item) => sum + item.quantity);
+
+  int get _cartSubtotal =>
+      _cartItems.fold(0, (sum, item) => sum + item.lineTotal);
 
   static const List<String> _categories = [
     'All',
@@ -92,20 +99,38 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
     });
   }
 
-  void _addToCart(int qty, [String? itemName]) {
+  void _addToCart(
+    UniqloProduct product,
+    String size,
+    int qty, {
+    bool showToast = true,
+  }) {
     setState(() {
-      _cartCount += qty;
+      final existingIndex = _cartItems.indexWhere(
+        (item) => item.product.id == product.id && item.size == size,
+      );
+      if (existingIndex >= 0) {
+        _cartItems[existingIndex].quantity += qty;
+      } else {
+        _cartItems.add(CartItem(product: product, size: size, quantity: qty));
+      }
     });
-    if (itemName != null && mounted) {
+
+    if (showToast && mounted) {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: UniqloColors.surfaceElevated,
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(milliseconds: 1400),
+          duration: const Duration(milliseconds: 2000),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: const BorderSide(color: UniqloColors.gold, width: 1),
+          ),
+          action: SnackBarAction(
+            label: 'CHECKOUT ->',
+            textColor: UniqloColors.gold,
+            onPressed: _openCheckout,
           ),
           content: Row(
             children: [
@@ -117,7 +142,9 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Added $itemName to bag',
+                  'Added $qty x ${product.name} ($size) to bag',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: UniqloColors.textPrimary,
                     fontWeight: FontWeight.w600,
@@ -131,6 +158,24 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
     }
   }
 
+  void _openCheckout() {
+    ScaffoldMessenger.of(context).clearSnackBars();
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => CartCheckoutScreen(
+          cartItems: _cartItems,
+          onCartChanged: () => setState(() {}),
+          onOrderCompleted: () {
+            setState(() {
+              _cartItems.clear();
+            });
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final products = _filteredProducts;
@@ -140,6 +185,24 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            // Demo Website Notice Strip
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              color: const Color(0xFF1E171A),
+              child: const Text(
+                'DEMO WEBSITE ONLY  •  SAMPLE EDUCATIONAL PROJECT (SIMULATED STORE & CHECKOUT)',
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                  color: UniqloColors.gold,
+                ),
+              ),
+            ),
             // Top Streetwear Dark Header Bar (Centered max-width 960)
             Container(
               decoration: const BoxDecoration(
@@ -240,7 +303,7 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
                               ),
                               const SizedBox(height: 2),
                               const Text(
-                                'ユニクロ  •  STREETWEAR LIFEWEAR ARCHIVE',
+                                'STREETWEAR LIFEWEAR ARCHIVE  •  DEMO STORE',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -286,21 +349,8 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
                           count: _cartCount,
                           badgeColor: UniqloColors.gold,
                           badgeTextColor: UniqloColors.charcoal,
-                          tooltip: 'Shopping Bag ($_cartCount)',
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: UniqloColors.surfaceElevated,
-                                duration: const Duration(seconds: 1),
-                                content: Text(
-                                  'Shopping bag: $_cartCount item(s)',
-                                  style: const TextStyle(
-                                    color: UniqloColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
+                          tooltip: 'Checkout & Payment ($_cartCount)',
+                          onTap: _openCheckout,
                         ),
                       ],
                     ),
@@ -520,8 +570,13 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
                                     isFavorite: isFav,
                                     onToggleFavorite: () =>
                                         _toggleFavorite(product.id),
-                                    onQuickAdd: () =>
-                                        _addToCart(1, product.name),
+                                    onQuickAdd: () {
+                                      final defaultSize =
+                                          product.sizes.contains('M')
+                                          ? 'M'
+                                          : product.sizes.first;
+                                      _addToCart(product, defaultSize, 1);
+                                    },
                                     onTap: () {
                                       Navigator.push(
                                         context,
@@ -533,8 +588,17 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
                                             ),
                                             onToggleFavorite: () =>
                                                 _toggleFavorite(product.id),
-                                            onAddToCart: (qty) =>
-                                                _addToCart(qty),
+                                            onAddToCart: (size, qty) =>
+                                                _addToCart(product, size, qty),
+                                            onBuyNow: (size, qty) {
+                                              _addToCart(
+                                                product,
+                                                size,
+                                                qty,
+                                                showToast: false,
+                                              );
+                                              _openCheckout();
+                                            },
                                           ),
                                         ),
                                       );
@@ -543,6 +607,102 @@ class _UniqloListScreenState extends State<UniqloListScreen> {
                                 },
                               ),
                       ),
+
+                      // Sticky Checkout & Payment Bar whenever Cart has items
+                      if (_cartItems.isNotEmpty)
+                        Container(
+                          margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: UniqloColors.charcoal,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: UniqloColors.gold.withValues(alpha: 0.75),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.45),
+                                blurRadius: 14,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: UniqloColors.gold.withValues(
+                                    alpha: 0.16,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.shopping_bag,
+                                  size: 20,
+                                  color: UniqloColors.gold,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '$_cartCount ITEM(S) IN BAG',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.6,
+                                        color: UniqloColors.textSecondary,
+                                      ),
+                                    ),
+                                    Text(
+                                      formatThb(_cartSubtotal),
+                                      style: const TextStyle(
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: UniqloColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: UniqloColors.crimson,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 12,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: _openCheckout,
+                                icon: const Icon(
+                                  Icons.payment_rounded,
+                                  size: 17,
+                                ),
+                                label: const Text(
+                                  'PROCEED TO CHECKOUT',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -606,12 +766,12 @@ class _UniqloHeroBanner extends StatelessWidget {
             ),
           ),
           Positioned(
-            right: 85,
-            bottom: -25,
+            right: 65,
+            bottom: -22,
             child: Text(
-              'ユニクロ',
+              'LIFEWEAR',
               style: TextStyle(
-                fontSize: 54,
+                fontSize: 50,
                 fontWeight: FontWeight.w900,
                 color: Colors.white.withValues(alpha: 0.06),
                 letterSpacing: 4,
